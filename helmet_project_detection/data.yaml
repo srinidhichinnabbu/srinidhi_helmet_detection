@@ -1,0 +1,13 @@
+train: ../train/images
+val: ../valid/images
+test: ../test/images
+
+nc: 3
+names: ['Helmet', 'Jacket', 'person']
+
+roboflow:
+  workspace: mahdi-chtourou
+  project: ppe-bqp90
+  version: 1
+  license: MIT
+  url: https://universe.roboflow.com/mahdi-chtourou/ppe-bqp90/dataset/1

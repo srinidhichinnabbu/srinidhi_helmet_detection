@@ -1,0 +1,111 @@
+import cv2
+from ultralytics import YOLO
+import cvzone
+import pyttsx3
+import threading
+
+# ---------------- LOAD MODELS ----------------
+person_model = YOLO("yolov8n.pt")
+helmet_model = YOLO(r"e:\helmet_detection\helmet_project_detection\best.pt")
+helmet_classes = helmet_model.names
+
+# ---------------- CAMERA ----------------
+cap = cv2.VideoCapture(0)
+cap.set(3, 1280)
+cap.set(4, 720)
+
+# ---------------- FULLSCREEN ----------------
+cv2.namedWindow("Helmet Detection System", cv2.WINDOW_NORMAL)
+cv2.setWindowProperty(
+    "Helmet Detection System",
+    cv2.WND_PROP_FULLSCREEN,
+    cv2.WINDOW_FULLSCREEN
+)
+
+# ---------------- AUDIO ----------------
+engine = pyttsx3.init(driverName="sapi5")
+engine.setProperty("rate", 160)
+engine.setProperty("volume", 1.0)
+
+def speak(text):
+    engine.say(text)
+    engine.runAndWait()
+
+# ---------------- MEMORY ----------------
+spoken_ids = set()
+
+# ---------------- MAIN LOOP ----------------
+while True:
+    success, frame = cap.read()
+    if not success:
+        break
+
+    current_ids = set()   # IDs in THIS FRAME
+
+    results = person_model.track(frame, persist=True)
+
+    if results[0].boxes is not None:
+        for box in results[0].boxes:
+
+            if box.id is None:
+                continue
+
+            track_id = int(box.id[0])
+            cls = int(box.cls[0])
+
+            if cls != 0:   # only PERSON
+                continue
+
+            current_ids.add(track_id)
+
+            x1, y1, x2, y2 = map(int, box.xyxy[0])
+            cvzone.cornerRect(frame, (x1,y1,x2-x1,y2-y1), colorR=(255,255,0))
+            cvzone.putTextRect(frame, f"PERSON ID {track_id}", (x1, y1-10))
+
+            # -------- HELMET CHECK --------
+            person_roi = frame[y1:y2, x1:x2]
+            if person_roi.size == 0:
+                continue
+
+            helmet_results = helmet_model(person_roi, conf=0.5)
+
+            helmet_found = False
+            no_helmet_found = False
+
+            for hr in helmet_results:
+                for hbox in hr.boxes:
+                    cname = helmet_classes[int(hbox.cls[0])].lower()
+                    if "no" in cname or "without" in cname:
+                        no_helmet_found = True
+                    else:
+                        helmet_found = True
+
+            # -------- SPEAK ONCE PER ENTRY --------
+            if track_id not in spoken_ids:
+                if no_helmet_found:
+                    threading.Thread(
+                        target=speak,
+                        args=("Please wear helmet for your safety",),
+                        daemon=True
+                    ).start()
+                    spoken_ids.add(track_id)
+
+                elif helmet_found:
+                    threading.Thread(
+                        target=speak,
+                        args=("Thank you for wearing helmet, you may go now",),
+                        daemon=True
+                    ).start()
+                    spoken_ids.add(track_id)
+
+    # -------- RESET SPOKEN IDS FOR PEOPLE WHO LEFT --------
+    spoken_ids.intersection_update(current_ids)
+
+    cv2.imshow("Helmet Detection System", frame)
+
+    if cv2.waitKey(1) & 0xFF == ord("q"):
+        break
+
+cap.release()
+cv2.destroyAllWindows()
+

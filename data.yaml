@@ -1,0 +1,16 @@
+train: ../train/images
+val: ../valid/images
+test: ../test/images
+
+nc: 10
+names: 
+  0: 'Hardhat'
+  1: 'Mask'
+  2: 'NO-Hardhat'
+  3: 'NO-Mask'
+  4: 'NO-Safety Vest'
+  5: 'Safety Vest'
+  6: 'Machinery'
+  7: 'Vehicle'
+  8: 'Person'
+  9: 'Cone'
